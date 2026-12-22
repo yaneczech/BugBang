@@ -1,0 +1,12 @@
+Use your built-in image generation tool to create the following images for a game set in a garden at insect scale. Save each one as a PNG in the current directory under exactly the given filename (copy it from wherever the tool stores its output). Do not write code to draw them; use real image generation. One image per file, no text, no watermark, no borders.
+
+1. soil.png - square 1024x1024. Seamless tileable texture, straight top-down orthographic macro photograph of dry warm-brown garden soil: fine crumbs, tiny pebbles, a few root fibres. Perfectly flat even lighting, no cast shadows, no vignette, uniform density, no big objects.
+2. moss.png - square 1024x1024. Seamless tileable texture, straight top-down orthographic macro photograph of lush green moss carpet, small star-shaped shoots, flat even lighting, no vignette.
+3. cliff.png - square 1024x1024. Seamless tileable texture, front orthographic macro photograph of a cut soil bank: horizontal layered strata of ochre and dark red-brown clay with embedded pebbles and root threads, flat even lighting.
+4. enamel.png - square 1024x1024. Seamless tileable greyscale mask texture of worn vintage enamel paint: mostly white, with irregular black chips, fine scratches and speckles, sparse and natural.
+5. garden.png - landscape 1536x1024. Extremely out-of-focus macro photography background of a sunlit garden in late afternoon seen from ground level: creamy green and golden bokeh, soft silhouettes of grass blades and flowers, warm light from the left, no sharp objects, no animals.
+6. tray.png - landscape 1536x1024. Top-down photograph of an empty old entomologist's workbench: worn cream enamel tray with rusty chipped rim filling most of the frame, brass tweezers at the lower left corner, two small paint jars (yellow and teal) cut by the top edge, soft daylight, the centre empty.
+7. leaf.png - square 1024x1024. A single dry curled brown oak leaf, top-down, sharp macro photograph, isolated and centred on a pure flat magenta (#FF00FF) background, no shadow.
+8. cap.png - square 1024x1024. Straight top-down photograph of a single worn blue metal crown bottle cap, painted cream crown emblem in the centre, scratched and slightly rusty, filling the frame, isolated on a pure flat magenta (#FF00FF) background, no shadow.
+
+When finished, list the files with their sizes.
