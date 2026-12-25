@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bug Bang</title>
+<meta name="description" content="Tahová taktika se závodními brouky na zahradě. Zdarma pro Mac a Windows.">
+<meta property="og:title" content="Bug Bang">
+<meta property="og:description" content="Strč, chyť, odpal. Tahová taktika se závodními brouky na zahradě. Zdarma pro Mac a Windows.">
+<meta property="og:image" content="https://yaneczech.github.io/BugBang/titul.jpg">
+<meta property="og:url" content="https://yaneczech.github.io/BugBang/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#16150f">
+<link rel="icon" href="web/ikona.png">
+<style>
+@font-face { font-family: Saira; src: url(web/SairaCondensed-Black.ttf); font-weight: 900; font-display: swap }
+@font-face { font-family: Sansation; src: url(web/Sansation-Regular.ttf); font-weight: 400; font-display: swap }
+@font-face { font-family: Sansation; src: url(web/Sansation-Bold.ttf); font-weight: 700; font-display: swap }
+:root { color-scheme: light; --ink: #16150f; --paper: #f4ead2; --soft: #5f5744; --line: #d3c6a4; --gold: #ffc21a }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.55 Sansation, system-ui, sans-serif }
+.in { width: min(1120px, 100% - 40px); margin-inline: auto }
+header { background: var(--ink) url(web/zahrada.jpg) 0 45%/max(122vw, 155vh) auto; color: var(--paper); position: relative }
+header::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(22 21 15 / .88), rgb(22 21 15 / .62) 36%, rgb(22 21 15 / 0) 66%) }
+header .in { position: relative; min-height: min(660px, 84vh); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 48px 0 }
+h1 { font: 900 clamp(96px, 15vw, 196px)/.8 Saira, sans-serif; text-transform: uppercase; margin: 0 0 34px -4px }
+h1 span { display: block } h1 span + span { color: var(--gold) }
+header p { font-size: 21px; line-height: 1.45; max-width: 25em; margin: 0 0 28px }
+h2 { font: 900 40px/1.1 Saira, sans-serif; margin: 72px 0 20px }
+p { margin: 0 0 12px; max-width: 62ch }
+.get { display: flex; flex-wrap: wrap; gap: 16px }
+.get a { background: var(--gold); color: var(--ink); text-decoration: none; padding: 14px 26px 13px; border-radius: 8px; box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 0 5.5px rgb(22 21 15 / .5) }
+.get a:hover { background: #fff6dc; box-shadow: inset 0 0 0 4px #fff6dc, inset 0 0 0 5.5px rgb(22 21 15 / .5) }
+.get b { display: block; font: 900 28px/1.1 Saira, sans-serif }
+.film { position: relative; margin-top: 56px }
+video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 8px }
+.film button { position: absolute; inset: 0; width: 100%; border: 0; background: none; cursor: pointer; display: grid; place-items: center }
+.film button span { width: clamp(72px, 10vw, 108px); aspect-ratio: 1; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 5px var(--gold), inset 0 0 0 7px rgb(22 21 15 / .5); display: grid; place-items: center }
+.film button:hover span { background: #fff6dc; box-shadow: inset 0 0 0 5px #fff6dc, inset 0 0 0 7px rgb(22 21 15 / .5) }
+.team { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 20px }
+.team img { width: 100%; height: auto; display: block }
+.team b { display: block; font: 900 25px/1.15 Saira, sans-serif }
+.team span { color: var(--soft); display: block; line-height: 1.4 }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 28px }
+figure { margin: 0 } figure img { width: 100%; height: auto; display: block; border-radius: 8px }
+figcaption { margin-top: 12px; color: var(--soft) } figcaption b { display: block; font: 900 25px/1.2 Saira, sans-serif; color: var(--ink) }
+a { color: inherit; text-underline-offset: 3px } :focus-visible { outline: 3px solid #1f6fae; outline-offset: 4px }
+footer { margin-top: 80px; background: var(--ink); color: #c9bfa6; font-size: 16px; padding: 28px 0 44px }
+footer p { max-width: 80ch; margin: 0 }
+@media (max-width: 720px) {
+	header { background-position: 76% 100%; background-size: auto 62% }
+	header::before { background: linear-gradient(180deg, var(--ink) 40%, rgb(22 21 15 / .55) 66%, rgb(22 21 15 / .1)) }
+	header .in { justify-content: flex-start; min-height: 780px; padding-top: 40px } header p { font-size: 19px }
+	h2 { font-size: 34px; margin-top: 56px } .get, .get a { width: 100% } .film { margin-top: 28px }
+	.shots { grid-template-columns: 1fr } .team { grid-template-columns: 1fr 1fr }
+}
+</style>
+</head>
+<body>
+<header><div class="in">
+	<h1><span>Bug</span> <span>Bang</span></h1>
+	<p>Strč, chyť, odpal. Tahová taktika se závodními brouky na zahradě, kde je nejlepší zbraní hřebík, louže nebo soused.</p>
+	<div class="get">
+		<a href="https://github.com/yaneczech/BugBang/releases/download/v1.0/BugBang-1.0-mac.zip"><b>Pro Mac</b>Apple i Intel, 89 MB</a>
+		<a href="https://github.com/yaneczech/BugBang/releases/download/v1.0/BugBang-1.0-windows.zip"><b>Pro Windows</b>64 bitů, 69 MB</a>
+	</div>
+</div></header>
+
+<main class="in">
+<div class="film">
+	<video id="film" src="teaser.mp4" poster="web/plakat.jpg" preload="metadata" playsinline controls></video>
+	<button id="play" type="button" aria-label="Přehrát teaser" hidden><span><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M13 6v32l26-16z" fill="#16150f"/></svg></span></button>
+</div>
+
+<h2>Vyber si tři z osmi</h2>
+<ul class="team">
+	<li><img src="web/rhino.webp" alt="" width="480" height="320" loading="lazy"><b>Nosorožík</b><span>Odhodí soupeře daleko, nebo přes hřbet.</span></li>
+	<li><img src="web/stag.webp" alt="" width="480" height="320" loading="lazy"><b>Roháč</b><span>Chytí souseda a postaví ho, kam chceš.</span></li>
+	<li><img src="web/bombardier.webp" alt="" width="480" height="320" loading="lazy"><b>Prskavec</b><span>Z dálky rozhazuje skupiny a zapaluje.</span></li>
+	<li><img src="web/scout.webp" alt="" width="480" height="320" loading="lazy"><b>Svižník</b><span>Čím delší rozběh, tím tvrdší kousnutí.</span></li>
+	<li><img src="web/dung.webp" alt="" width="480" height="320" loading="lazy"><b>Vruboun</b><span>Hraje kuželky a z koule staví mosty.</span></li>
+	<li><img src="web/diver.webp" alt="" width="480" height="320" loading="lazy"><b>Potápník</b><span>Plave a soupeře si stáhne do vody.</span></li>
+	<li><img src="web/ladybird.webp" alt="" width="480" height="320" loading="lazy"><b>Slunéčko</b><span>Létá, léčí a lepí soupeřům nohy.</span></li>
+	<li><img src="web/click.webp" alt="" width="480" height="320" loading="lazy"><b>Kovařík</b><span>Lupne a letí. Vystřelí i souseda.</span></li>
+</ul>
+
+<h2>Co tě čeká</h2>
+<div class="shots">
+	<figure><img src="tah.jpg" alt="Bitva: čára ukazuje, že odstrčený mravenec skončí ve vodě" width="1280" height="720" loading="lazy"><figcaption><b>Každý tah vidíš předem</b>Hra ukáže zranění i to, kam kdo odletí. Nic se nehází kostkou.</figcaption></figure>
+	<figure><img src="tresk.jpg" alt="Velký třesk prskavce rozmetá mravence" width="1280" height="720" loading="lazy"><figcaption><b>Třesk</b>Nárazy a výbuchy nabíjejí zvláštní útok. Má ho každý brouk a každý jiný.</figcaption></figure>
+	<figure><img src="bojiste.jpg" alt="Jezírko, zamrzlá kaluž, pískoviště a ohniště" width="1280" height="720" loading="lazy"><figcaption><b>Šest bojišť</b>Voda topí, led klouže, uhlíky pálí a pýchavka bouchne každému, kdo stojí vedle.</figcaption></figure>
+	<figure><img src="hlavolamy.jpg" alt="Přehled čtyřiadvaceti hlavolamů" width="1280" height="720" loading="lazy"><figcaption><b>24 hlavolamů</b>Na každý máš jediný tah. Druhou hvězdu dostaneš za nejmenší možný počet bodů.</figcaption></figure>
+	<figure><img src="kudlanka.jpg" alt="Tři brouci proti obří kudlance" width="1280" height="720" loading="lazy"><figcaption><b>Výprava</b>Větvená mapa, dílna s vylepšeními, čtyři obtížnosti a na konci kudlanka.</figcaption></figure>
+	<figure><img src="zapas.jpg" alt="Zápas žlutých a modrých brouků na starém pařezu" width="1280" height="720" loading="lazy"><figcaption><b>Zápas pro dva</b>U jednoho počítače, po síti, nebo proti počítači ve třech úrovních.</figcaption></figure>
+</div>
+
+<h2>První spuštění</h2>
+<p><strong>Mac:</strong> rozbal, přetáhni do Aplikací a potvrď otevření. Hra je podepsaná a ověřená u Applu.</p>
+<p><strong>Windows:</strong> rozbal celý zip a spusť hru. Není tam podepsaná, takže na modrém okně dej „Další informace“ a „Přesto spustit“.</p>
+</main>
+<footer><div class="in"><p>© 2026 Jan Janeček. Hru smíš zdarma hrát, natáčet a sdílet v nezměněných balíčcích, <a href="https://github.com/yaneczech/BugBang/blob/main/LICENSE.md">celá licence</a>. Všichni sponzoři na krovkách jsou vymyšlení. <a href="https://github.com/yaneczech/BugBang">Pravidla a zdrojové soubory na GitHubu</a>. Sesterská hra: <a href="https://yaneczech.github.io/ClawshOfTheSeaborgs/">Clawsh of the Seaborgs</a>.</p></div></footer>
+<script>
+const film = document.getElementById("film"), play = document.getElementById("play");
+play.hidden = false; film.controls = false;
+play.onclick = () => { play.hidden = true; film.controls = true; film.play(); film.focus(); };
+film.onended = () => { film.load(); film.controls = false; play.hidden = false; };
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{"beat": 0.4411765, "end": 5.6, "cuts": [
+	{"shot": "calm", "beats": 7, "text": "Na zahradě býval klid.", "size": 92},
+	{"shot": "grid", "beats": 8, "text": "Pak si brouci našli sponzory.", "size": 92},
+	{"shot": "push", "beats": 8, "text": "Strč", "size": 270, "drop": true},
+	{"shot": "catch", "beats": 7, "text": "Chyť", "size": 270},
+	{"shot": "launch", "beats": 6, "text": "Odpal", "size": 270},
+	{"shot": "table", "beats": 8, "text": "Každý tah vidíš předem", "size": 120},
+	{"shot": "bang", "beats": 8, "text": "Třesk!", "size": 290},
+	{"shot": "bowling", "beats": 5, "text": "", "size": 0},
+	{"shot": "quake", "beats": 5, "text": "", "size": 0},
+	{"shot": "pond", "beats": 3, "text": "8 brouků", "size": 180},
+	{"shot": "frost", "beats": 3, "text": "6 bojišť", "size": 180},
+	{"shot": "embers", "beats": 3, "text": "24 hlavolamů", "size": 180},
+	{"shot": "boss", "beats": 8, "text": "A jedna kudlanka", "size": 200}
+]}

@@ -61,7 +61,19 @@ Ovládání: myš, `1–4` schopnosti, `Tab` další brouk, mezerník konec tahu
 godot --headless --path . --export-release "macOS" "build/Bug Bang.app"
 mkdir -p build/windows && godot --headless --path . --export-release "Windows" "build/windows/Bug Bang.exe"
 ```
-Složka `build/` není v gitu. Aplikace používá stejné nastavení a postup jako hra spuštěná z Godotu. Není podepsaná vývojářským účtem Apple, na cizím Macu ji proto systém napoprvé zastaví. Windows verze zatím nebyla vyzkoušená.
+Složka `build/` není v gitu. Aplikace používá stejné nastavení a postup jako hra spuštěná z Godotu.
+
+## Vydání
+`source/build_release.sh` vyrobí z posledního commitu `dist/BugBang-<verze>-mac.zip` a `-windows.zip` s návodem (`source/release_readme.txt`) a licencemi a k nim kontrolní součty. Číslo verze je v `project.godot` a v `export_presets.cfg`. Bez dalšího je hra pro Mac podepsaná jen ad hoc. `NOTARY=<profil>` ji podepíše certifikátem Developer ID a nechá ověřit u Applu; profil ukládá `xcrun notarytool store-credentials`. Verze pro Windows zatím nebyla vyzkoušená na skutečných Windows.
+
+Stránka hry je v `docs/`, GitHub Pages ji berou z větve `main`.
+
+Teaser hraje hra sama podle svých pravidel. Záběry jsou v `source/teaser/shots.gd`, střih, délky a titulky v `plan.json`:
+```bash
+FILM=/tmp/film game/source/teaser/film.sh
+swiftc -O game/source/teaser/encode.swift -o /tmp/film/encode
+python game/source/teaser/build.py /tmp/film /tmp/film/encode teaser.mp4 1280 720 2800000   # chce numpy, má ho Python v Blenderu
+```
 
 ## Hlavolamy
 Hledá je `source/mine_puzzles.gd`, hotové jsou v `core/puzzle_book.gd`, řeší je `core/solver.gd`. Kdo změní pravidla nebo čísla v `defs.gd`, musí pustit `puzzle_test.gd`: pozná hlavolam, který přestal vycházet.
