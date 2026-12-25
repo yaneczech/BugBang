@@ -67,7 +67,10 @@ func _ready() -> void:
 	sun.shadow_blur = 1.4
 	sun.light_angular_distance = 0.8
 	sun.directional_shadow_max_distance = 42.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	# Nothing stands closer to the camera than half of this, so four splits would leave
+	# half of the shadow map empty and draw everything twice as often.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.45
 	sun.shadow_bias = 0.03
 	add_child(sun)
 	var fill := DirectionalLight3D.new()

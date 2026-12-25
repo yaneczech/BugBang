@@ -8,7 +8,7 @@ signal lost(why: String)
 signal got(message: Dictionary)
 
 const PORT := 47350
-const VERSION := 3
+const VERSION := 4
 const PATIENCE := 10.0
 var hosting := false
 var live := false

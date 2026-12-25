@@ -8,6 +8,7 @@ var in_menu := false
 var duel := false
 var online := false
 var cpu := false
+var puzzle := false
 
 const HELP := [
 	["Cíl", "Ubraň kukly, dokud nevyprší tahy. Když padnou všechny kukly nebo všichni brouci, výprava končí."],
@@ -15,6 +16,12 @@ const HELP := [
 	["Úmysly", "Červená pole nepřítel zasáhne po tvém tahu, „hrozí −1“ je ztráta života. Odstrč ho a zasáhne něco jiného."],
 	["Terén", "Voda topí, hřebík bodá, nora vyplivne druhým koncem, míza lepí a hoří, mech tlumí nárazy. Po ledě odstrčený klouže, uhlíky pálí."],
 	["Třesk", "Zásahy, nárazy a výbuchy nabíjejí čtvrté tlačítko. Plné odemkne zvláštní útok zdarma."],
+]
+const PUZZLE := [
+	["Cíl", "Vyžeň z bojiště všechny nepřátele jedním tahem. Tvoje kukla to musí přežít."],
+	["Akční body", "Máš jich jen pár. Pole stojí 1, výstup do svahu 2. Každý brouk zaútočí jednou, plný Třesk přidá útok zdarma."],
+	["Hvězdy", "Jedna za vyřešení, druhá za nejmenší možný počet bodů."],
+	["Znovu", "Pokusů je kolik chceš. Klávesa R vrátí všechno na začátek a Poradit prozradí další krok."],
 ]
 const DUEL := [
 	["Cíl", "Vyřaď soupeři všechny tři brouky, nebo mu znič obě kukly. Po dvanácti kolech rozhodnou zbylé životy."],
@@ -31,8 +38,8 @@ func _ready() -> void:
 	back.pressed.connect(func(): closed.emit())
 	add_child(back)
 	if not in_menu:
-		var quit := Chip.new("Opustit zápas" if duel else "Opustit boj", Vector2(Ui.EDGE + 304, area.y - 176), Vector2(300, 72), "link")
-		quit.sub = ("Soupeř zůstane sám" if online else "Počítač se urazí" if cpu else "Rozehraný zápas se neuloží") if duel else "Výprava zůstane uložená"
+		var quit := Chip.new("Zpět na výběr" if puzzle else "Opustit zápas" if duel else "Opustit boj", Vector2(Ui.EDGE + 304, area.y - 176), Vector2(300, 72), "link")
+		quit.sub = "Jiný hlavolam" if puzzle else ("Soupeř zůstane sám" if online else "Zápas na tebe počká v menu") if duel else "Výprava zůstane uložená"
 		quit.pressed.connect(func(): quit_run.emit())
 		add_child(quit)
 	var knob := make_knob()
@@ -71,7 +78,7 @@ func _draw() -> void:
 	Ui.text(self, Vector2(Ui.EDGE - 4, 146), "Jak na to" if in_menu else "Pauza", 96, Ui.PAPER, "title")
 	var y := 236.0
 	var width := right() - Ui.EDGE - 96
-	for entry in (DUEL + HELP.slice(4) if duel else HELP):
+	for entry in (PUZZLE + HELP.slice(3, 4) if puzzle else DUEL + HELP.slice(4) if duel else HELP):
 		Ui.rule(self, Vector2(Ui.EDGE, y), width, Color(Ui.PAPER, 0.18))
 		Ui.text(self, Vector2(Ui.EDGE, y + 44), entry[0], 30, Ui.GOLD, "head")
 		Ui.block(self, Vector2(Ui.EDGE + 220, y + 44), entry[1], width - 220, 23, Ui.MUTED)

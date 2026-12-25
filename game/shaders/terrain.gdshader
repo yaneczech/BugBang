@@ -47,16 +47,30 @@ void fragment() {
 	ground = mix(ground, ground2, 0.35);
 	ground = mix(ground, vec3(dot(ground, vec3(0.4, 0.4, 0.2))), fade) * soil_tint * mix(0.55, 1.15, vary);
 	vec3 ng = texture(soil_n, uv).rgb;
-	vec3 grass = texture(moss, world.xz * 0.27).rgb;
+	// Moss and cliffs cover a small part of the picture; elsewhere their textures are not read at all.
+	vec2 moss_uv = world.xz * 0.27;
+	vec2 moss_x = dFdx(moss_uv); vec2 moss_y = dFdy(moss_uv);
+	vec3 grass = vec3(0.0);
+	vec3 nm = vec3(0.5, 0.5, 1.0);
+	float detail = 0.45;
+	if (splat.r > 0.003) {
+		grass = textureGrad(moss, moss_uv, moss_x, moss_y).rgb;
+		nm = textureGrad(moss_n, moss_uv, moss_x, moss_y).rgb;
+		detail = grass.g;
+	}
 	grass = mix(vec3(dot(grass, vec3(0.33))), grass, 0.72) * vec3(0.80, 0.78, 0.55) * moss_tint * mix(0.75, 1.25, vary);
-	vec3 nm = texture(moss_n, world.xz * 0.27).rgb;
-	float detail = texture(moss, world.xz * 0.27).g;
 	float m = smoothstep(0.30, 0.62, splat.r + (detail - 0.45) * 0.75 * smoothstep(0.0, 0.2, splat.r));
 	vec3 w = pow(abs(n), vec3(3.0));
 	vec2 side_uv = w.x > w.z ? world.zy : world.xy;
-	vec3 wall = texture(cliff, side_uv * vec2(0.24, 0.30) + vec2(0.0, 0.06)).rgb;
-	vec3 nw = texture(cliff_n, side_uv * vec2(0.24, 0.30) + vec2(0.0, 0.06)).rgb;
+	vec2 wall_uv = side_uv * vec2(0.24, 0.30) + vec2(0.0, 0.06);
+	vec2 wall_x = dFdx(wall_uv); vec2 wall_y = dFdy(wall_uv);
 	float steep = 1.0 - smoothstep(0.62, 0.84, n.y + (ground.g - 0.2) * 0.3);
+	vec3 wall = vec3(0.0);
+	vec3 nw = vec3(0.5, 0.5, 1.0);
+	if (steep > 0.0) {
+		wall = textureGrad(cliff, wall_uv, wall_x, wall_y).rgb;
+		nw = textureGrad(cliff_n, wall_uv, wall_x, wall_y).rgb;
+	}
 	vec3 color = mix(ground, grass, m);
 	vec3 nmap = mix(ng, nm, m);
 	wall = mix(wall, vec3(dot(wall, vec3(0.4, 0.4, 0.2))), fade * 0.8) * mix(vec3(1.0), soil_tint, 0.55);

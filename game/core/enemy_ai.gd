@@ -5,9 +5,12 @@ class_name EnemyAI
 
 static func plan(battle: Battle, unit: BugUnit) -> void:
 	unit.intent = {}
+	unit.dazed = false
 	var data: Dictionary = Defs.ENEMIES[unit.kind]
 	var temper: Dictionary = Defs.LEVELS[battle.level]
 	var planned := promised(battle, unit) if temper.wit else {}
+	var crossed := lines_of_fire(battle, unit)
+	var steps := battle.trail(unit, prey(battle))
 	var places := battle.reachable(unit, data.move + unit.rage)
 	unit.rooted = false
 	places[unit.pos] = {"cost": 0, "path": []}
@@ -21,25 +24,71 @@ static func plan(battle: Battle, unit: BugUnit) -> void:
 		if battle.spawns.any(func(s): return s.at == cell):
 			continue
 		unit.pos = cell
+		var here: float = -places[cell].cost * 0.12
+		if tile.fire > 0 and not unit.fly: here -= 4.0
+		if crossed.has(cell): here -= 5.0
+		if temper.wit: here -= exposed(battle, unit)
+		# Without a worthwhile attack it comes closer and announces nothing.
+		var options := [{"cell": cell, "dir": -1, "score": here - away(battle, cell, steps) * 0.6}]
 		for dir in (1 if data.attack == "blast" else 6):
 			unit.intent = {"kind": data.attack, "dir": dir}
-			var score: float = rate(battle, unit, planned) - places[cell].cost * 0.12 + battle.rng.randf() * temper.whim
-			if tile.fire > 0:
-				score -= 4.0
-			if temper.wit: score -= exposed(battle, unit)
+			var worth := rate(battle, unit, planned)
+			if worth > 0.0: options.append({"cell": cell, "dir": dir, "score": here + worth})
+		for option in options:
+			var score: float = option.score + battle.rng.randf() * temper.whim
 			if score > best_score:
 				best_score = score
-				best = {"cell": cell, "dir": dir}
+				best = option
 	unit.pos = home
 	unit.intent = {}
 	if best.is_empty():
 		return
 	if best.cell != home:
 		battle.walk(unit, places[best.cell].path)
-	if unit.alive:
+	if unit.alive and best.dir >= 0:
 		unit.dir = best.dir
 		unit.intent = {"kind": data.attack, "dir": best.dir}
 		battle.emit("intent", {"id": unit.id, "dir": best.dir})
+	reconsider(battle, unit)
+
+## Somebody has just stepped into the aim of those who chose before: they aim anew
+## from where they stand, or hold their fire.
+static func reconsider(battle: Battle, newcomer: BugUnit) -> void:
+	for other in battle.team(BugUnit.ENEMY):
+		if other == newcomer or other.intent.is_empty() or rate(battle, other) > 0.0: continue
+		var kind: String = other.intent.kind
+		var best := {}
+		var top := 0.0
+		for dir in 6:
+			other.intent = {"kind": kind, "dir": dir}
+			var worth := rate(battle, other)
+			if worth > top: top = worth; best = other.intent
+		other.intent = best
+		if not best.is_empty():
+			other.dir = best.dir
+			battle.emit("intent", {"id": other.id, "dir": best.dir})
+
+## Everybody worth attacking.
+static func prey(battle: Battle) -> Array:
+	var result := []
+	for other in battle.units:
+		if other.alive and (other.team == BugUnit.PLAYER or other.kind == "cocoon"): result.append(other.pos)
+	return result
+
+## Steps to the nearest prey; behind an obstacle without a way round, as the crow flies.
+static func away(battle: Battle, cell: Vector2i, steps: Dictionary) -> float:
+	if steps.has(cell): return steps[cell]
+	var nearest := 99
+	for goal in prey(battle): nearest = mini(nearest, Hex.distance(cell, goal))
+	return nearest + 6.0
+
+## Cells where the others have already aimed. Walking in there would spoil it.
+static func lines_of_fire(battle: Battle, but: BugUnit) -> Dictionary:
+	var result := {}
+	for other in battle.team(BugUnit.ENEMY):
+		if other == but or other.intent.is_empty(): continue
+		for cell in battle.intent_cells(other): result[cell] = true
+	return result
 
 ## Damage the others have already announced: unit id -> lives.
 static func promised(battle: Battle, but: BugUnit) -> Dictionary:
@@ -68,6 +117,7 @@ static func exposed(battle: Battle, unit: BugUnit) -> float:
 		if other != null and other.kind in ["nail", "puffball"]: risk += 0.3
 	return minf(risk, 1.4)
 
+## What an attack is worth; nothing at all unless it hits somebody.
 static func rate(battle: Battle, unit: BugUnit, planned := {}) -> float:
 	var score := 0.0
 	var hits := battle.intent_cells(unit)
@@ -89,13 +139,6 @@ static func rate(battle: Battle, unit: BugUnit, planned := {}) -> float:
 			score -= 3.0
 		elif victim.kind == "puffball":
 			score -= 0.5
-	if score <= 0.0:
-		# Nothing in reach: close in on the nearest cocoon or beetle.
-		var nearest := 99
-		for other in battle.units:
-			if other.alive and (other.team == BugUnit.PLAYER or other.kind == "cocoon"):
-				nearest = mini(nearest, Hex.distance(unit.pos, other.pos))
-		score -= nearest * 0.6
 	return score
 
 ## Together they finish a target; nobody wastes a bite on one that is lost already.

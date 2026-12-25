@@ -13,13 +13,18 @@ var picks: Array = [null, null]
 var inbox: Array[Dictionary] = []   # commands that arrived before the board was up
 var swapping := false
 var cpu := -1                       # level of the computer in a duel
-var settings := {"music": 0.7, "sound": 0.9, "tempo": 0.75, "coached": false, "coached_duel": false,
+var settings := {"music": 0.7, "sound": 0.9, "tempo": 0.75, "coached": false, "coached_duel": false, "coached_puzzle": false, "puzzles": {},
 	"hard": 0, "open": Defs.LEVELS_OPEN, "rival": 0}
 static var SETTINGS: String:
 	get: return "user://%snastaveni.json" % ("test_" if OS.has_environment("BUGBANG_TEST") else "")
 
+## A match on this computer is written down after every action, so closing the game never loses it.
+static var MATCH: String:
+	get: return "user://%szapas.dat" % ("test_" if OS.has_environment("BUGBANG_TEST") else "")
+
 func _ready() -> void:
 	add_child(Sfx.new())
+	add_child(Pace.new())
 	get_viewport().canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	load_settings()
 	layer.layer = 50
@@ -80,6 +85,9 @@ func show_menu() -> void:
 	swap_scene(func():
 		var menu := MenuScreen.new()
 		menu.saved = Run.resume()
+		menu.saved_duel = not saved_match().is_empty()
+		menu.resume_duel.connect(resume_match)
+		menu.puzzles.connect(show_puzzles)
 		add_child(menu)
 		menu.start.connect(show_team)
 		menu.duel.connect(show_pick.bind(0))
@@ -145,6 +153,32 @@ func new_duel() -> Dictionary:
 	var biome: String = Defs.BIOMES[randi() % Defs.BIOMES.size()].id
 	return {"battle": LevelGen.duel(biome, randi_range(1, 999999), picks[0], picks[1]), "biome": biome, "seed": randi_range(1, 999999)}
 
+func keep_match(setup: Dictionary) -> void:
+	if battle_view == null or link != null or not battle_view.battle.versus: return
+	var file := FileAccess.open(MATCH, FileAccess.WRITE)
+	if file != null: file.store_var({"battle": battle_view.battle.pack(), "biome": setup.biome, "seed": setup.seed, "cpu": cpu})
+
+func forget_match() -> void:
+	if FileAccess.file_exists(MATCH): DirAccess.remove_absolute(ProjectSettings.globalize_path(MATCH))
+
+## Empty when there is no match, or none that makes sense.
+func saved_match() -> Dictionary:
+	if not FileAccess.file_exists(MATCH): return {}
+	var file := FileAccess.open(MATCH, FileAccess.READ)
+	var data = file.get_var() if file != null and file.get_length() > 8 else null
+	if not data is Dictionary or not data.get("battle") is Dictionary or not data.get("seed") is int or not data.get("cpu") is int \
+			or not Defs.BIOMES.any(func(b): return b.id == data.get("biome")): return {}
+	var battle := Battle.unpack(data.battle)
+	if battle == null or data.cpu >= Defs.RIVALS.size(): return {}
+	data.battle = battle
+	return data
+
+func resume_match() -> void:
+	var data := saved_match()
+	if data.is_empty(): return
+	cpu = data.cpu
+	show_duel(data)
+
 func show_duel(setup: Dictionary) -> void:
 	Sfx.tune("music_battle", -11.0)
 	picks = [null, null]
@@ -163,9 +197,13 @@ func show_duel(setup: Dictionary) -> void:
 		view.remote.append_array(inbox)
 		inbox.clear()
 		view.finished.connect(show_duel_result)
+		if link == null:
+			view.changed.connect(keep_match.bind(setup))
+			keep_match(setup)
 		return view)
 
 func show_duel_result(battle: Battle) -> void:
+	if link == null: forget_match()
 	swap_scene(func():
 		var result := DuelScreen.new()
 		result.battle = battle
@@ -260,6 +298,45 @@ func parted(why: String) -> void:
 		overlay = null
 	show_lobby.call_deferred(why)
 
+# --- puzzles -----------------------------------------------------------------
+
+## `solved` is the puzzle that was just won, `used` what it took.
+func show_puzzles(solved := -1, used := 0) -> void:
+	Sfx.tune("music_menu")
+	swap_scene(func():
+		var book := PuzzleScreen.new()
+		book.best = settings.puzzles
+		book.solved = solved
+		book.used = used
+		book.back.connect(show_menu)
+		book.play.connect(show_puzzle)
+		return screen(book))
+
+func show_puzzle(index: int) -> void:
+	if swapping: return
+	Sfx.tune("music_battle", -11.0)
+	swap_scene(func():
+		var view := BattleView.new()
+		add_child(view)
+		battle_view = view
+		view.tempo = settings.tempo
+		view.riddle = Puzzles.LIST[index]
+		view.setup(Puzzles.make(index), Puzzles.LIST[index].biome, 40 + index)
+		view.retry.connect(show_puzzle.bind(index))
+		view.finished.connect(after_puzzle.bind(index))
+		if not settings.coached_puzzle: teach(view, "coached_puzzle", BattleHud.LESSONS_PUZZLE)
+		return view)
+
+func after_puzzle(battle: Battle, index: int) -> void:
+	if battle.outcome != "win":
+		show_puzzle(index)
+		return
+	var riddle: Dictionary = Puzzles.LIST[index]
+	var used: int = riddle.ap - battle.ap
+	settings.puzzles[riddle.id] = mini(used, int(settings.puzzles.get(riddle.id, 99)))
+	apply_settings()
+	show_puzzles(index, used)
+
 # --- campaign ----------------------------------------------------------------
 
 func show_map() -> void:
@@ -347,6 +424,7 @@ func show_pause(menu := false) -> void:
 	pause.duel = battle_view != null and battle_view.battle.versus
 	pause.online = link != null
 	pause.cpu = cpu >= 0
+	pause.puzzle = battle_view != null and battle_view.battle.puzzle
 	pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(pause)
 	layer.move_child(pause, 0)
@@ -360,7 +438,8 @@ func show_pause(menu := false) -> void:
 	pause.quit_run.connect(func():
 		overlay.queue_free()
 		overlay = null
-		show_menu())
+		if battle_view != null and battle_view.battle.puzzle: show_puzzles()
+		else: show_menu())
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo(): return

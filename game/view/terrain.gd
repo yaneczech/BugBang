@@ -4,7 +4,7 @@ extends Node3D
 
 const STEP := 0.46
 const HALF := Vector2(13.5, 10.0)
-const RES := 0.085
+const RES := 0.105
 const DECOR := ["grass", "grass_tall", "clover", "clover_b", "pebble", "rock_b", "mushroom", "daisy", "dryleaf", "twig"]
 
 var battle: Battle
@@ -177,6 +177,9 @@ func grow() -> void:
 			vertices[k] = Vector3(x, s[0], z)
 			colors[k] = Color(s[1], s[2], s[3], s[4])
 			extra[k] = Vector2(s[5], s[6])
+	tangents.resize(columns * rows * 4)
+	indices.resize((columns - 1) * (rows - 1) * 6)
+	var slot := 0
 	for j in rows:
 		for i in columns:
 			var k := j * columns + i
@@ -185,9 +188,12 @@ func grow() -> void:
 			var up := heights[k - columns] if j > 0 else heights[k]
 			var down := heights[k + columns] if j < rows - 1 else heights[k]
 			normals[k] = Vector3(left - right, RES * 2.0, up - down).normalized()
-			tangents.append_array([1.0, 0.0, 0.0, 1.0])
+			tangents[k * 4] = 1.0
+			tangents[k * 4 + 3] = 1.0
 			if i < columns - 1 and j < rows - 1:
-				indices.append_array([k, k + 1, k + columns, k + 1, k + columns + 1, k + columns])
+				indices[slot] = k; indices[slot + 1] = k + 1; indices[slot + 2] = k + columns
+				indices[slot + 3] = k + 1; indices[slot + 4] = k + columns + 1; indices[slot + 5] = k + columns
+				slot += 6
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

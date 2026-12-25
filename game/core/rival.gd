@@ -4,6 +4,8 @@ extends RefCounted
 ## and plays by the same commands; levels differ in how far it looks.
 
 const NOWHERE := Vector2i(99, 99)
+## Whoever fights from afar keeps this far.
+const RANGE := {"bombardier": 3, "ladybird": 3, "diver": 3, "scout": 3, "click": 2}
 
 ## Commands to carry out next, in order; empty when it wants to end the turn.
 static func think(b: Battle, level: int, rng: RandomNumberGenerator) -> Array:
@@ -11,7 +13,7 @@ static func think(b: Battle, level: int, rng: RandomNumberGenerator) -> Array:
 	var me := b.side
 	var before := value(b, me, data.wary)
 	var best: Array = []
-	var top: float = before + 0.6
+	var top := -INF
 	for unit in b.team(me):
 		var skills: Array = Defs.HEROES[unit.kind].skills + [Defs.HEROES[unit.kind].ult]
 		if skills.all(func(s): return not b.can_use(unit, s)): continue
@@ -32,8 +34,11 @@ static func think(b: Battle, level: int, rng: RandomNumberGenerator) -> Array:
 						if rng.randf() < data.blind: continue
 						var trial := base.clone()
 						trial.use_skill(trial.unit_by_id(unit.id), skill, at, drop)
-						var worth: float = value(trial, me, data.wary) - (b.ap - trial.ap) * 0.35 + (rng.randf() - 0.5) * data.whim
+						var worth: float = value(trial, me, data.wary) - (b.ap - trial.ap) * 0.35
 						if Defs.SKILLS[skill].get("ult", false): worth -= 3.0      # worth saving for a better moment
+						# A weaker player picks a worse attack, but never one that does nothing.
+						if worth <= before + 0.6: continue
+						worth += (rng.randf() - 0.5) * data.whim
 						if worth <= top: continue
 						top = worth
 						best = [] if cell == unit.pos else [{"t": "move", "id": unit.id, "to": cell}]
@@ -48,10 +53,11 @@ static func settle_down(b: Battle, level: int) -> Array:
 		var spare := 0 if unit.acted else 1
 		if b.ap <= spare or unit.braced: continue
 		var routes := stops(b, unit, b.move_budget(unit) - spare)
+		var steps := b.trail(unit, (b.team(1 - me) + b.nests(1 - me)).map(func(u): return u.pos))
 		var goal := unit.pos
-		var top := post(b, unit, unit.pos, 0, data) + 0.4
+		var top := post(b, unit, unit.pos, 0, data, steps) + 0.4
 		for cell in routes:
-			var worth := post(b, unit, cell, routes[cell].cost, data)
+			var worth := post(b, unit, cell, routes[cell].cost, data, steps)
 			if worth > top: top = worth; goal = cell
 		if goal != unit.pos: return [{"t": "move", "id": unit.id, "to": goal}]
 	if data.wary > 0.0:
@@ -78,7 +84,10 @@ static func idle(b: Battle, unit: BugUnit, skill: String, at: Vector2i) -> bool:
 		"place": return true
 		"self":
 			if skill == "swarm": return false
-			return near(b, unit.pos, 1 - b.side) > (1 if skill == "whirl" else 3)
+			var least := near(b, unit.pos, 1 - b.side)
+			if skill == "whirl":
+				for nest in b.nests(1 - b.side): least = mini(least, Hex.distance(unit.pos, nest.pos))
+			return least > (1 if skill == "whirl" else 3)
 	return false
 
 static func near(b: Battle, from: Vector2i, whose: int) -> int:
@@ -87,11 +96,12 @@ static func near(b: Battle, from: Vector2i, whose: int) -> int:
 		if unit.alive and unit.team == whose: least = mini(least, Hex.distance(from, unit.pos))
 	return least
 
-static func post(b: Battle, unit: BugUnit, cell: Vector2i, cost: int, data: Dictionary) -> float:
+static func post(b: Battle, unit: BugUnit, cell: Vector2i, cost: int, data: Dictionary, steps: Dictionary) -> float:
 	var me := unit.team
 	var least := near(b, cell, 1 - me)
 	for nest in b.nests(1 - me): least = mini(least, Hex.distance(cell, nest.pos))
-	var worth := -float(least)
+	# Around obstacles, and no closer than its attacks need.
+	var worth := -float(maxi(steps.get(cell, least + 6), RANGE.get(unit.kind, 1)))
 	if data.wary > 0.0:
 		worth -= peril(b, unit, cell) * data.wary
 		worth += b.cells[cell].h * 0.15 - cost * 0.05
@@ -123,7 +133,8 @@ static func value(b: Battle, me: int, wary: float) -> float:
 		var team := b.team(who)
 		var nests := b.nests(who)
 		for unit in team:
-			score += sign * (unit.hp * 3.0 + 7.0 + (6.0 if team.size() == 1 else 0.0) - (2.0 if unit.dazed else 0.0) - (1.0 if unit.rooted else 0.0))
+			score += sign * (unit.hp * 3.0 + 7.0 + (6.0 if team.size() == 1 else 0.0) - (2.0 if unit.dazed else 0.0) - (1.0 if unit.rooted else 0.0) + (1.5 if unit.shield else 0.0))
+			if b.cells[unit.pos].fire > 0 and not unit.fly and not unit.has("wax"): score -= sign * 2.0      # it will burn
 			if wary > 0.0: score -= sign * peril(b, unit, unit.pos) * wary * (1.0 if who == me else 0.6)
 		for nest in nests:
 			score += sign * (nest.hp * 3.5 + 6.0 + (8.0 if nests.size() == 1 else 0.0))

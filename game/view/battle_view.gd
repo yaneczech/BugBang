@@ -3,6 +3,8 @@ extends Node3D
 ## Connects the rules to the scene: input, previews and event playback.
 
 signal finished(battle: Battle)
+signal changed            # an action has been played out
+signal retry              # puzzle: from the start, please
 
 var battle: Battle
 var stage: Stage
@@ -42,6 +44,9 @@ var idea := []            # and what came out of it
 var pause_until := 0.0
 var dice := RandomNumberGenerator.new()
 var remote: Array[Dictionary] = []
+var riddle := {}          # puzzle: its entry in PuzzleBook
+var blows: Array = []     # puzzle: skills used so far, written like its solution
+var clue := 0             # puzzle: how much of the hint is shown
 
 func setup(state: Battle, new_biome: String, scenery_seed: int) -> void:
 	battle = state
@@ -57,9 +62,11 @@ func setup(state: Battle, new_biome: String, scenery_seed: int) -> void:
 	echo = ring(Color.WHITE)
 	for one in [halo, echo]: add_child(one)
 	for cell in battle.cells:
-		if battle.cells[cell].fire > 0: fires[cell] = fx.fire(ground(cell), true)
+		if battle.cells[cell].fire > 0: fires[cell] = fx.fire(ground(cell), battle.cells[cell].fire > 50)
 	for unit in battle.units:
-		add_view(unit)
+		# A resumed match: the fallen are gone, only bridges stay where they sank.
+		if unit.alive: add_view(unit)
+		elif unit.kind in ["cap", "ball"] and battle.cells[unit.pos].bridge: add_view(unit).position.y = -0.16
 	hud = BattleHud.new()
 	hud.view = self
 	var layer := CanvasLayer.new()
@@ -70,13 +77,14 @@ func setup(state: Battle, new_biome: String, scenery_seed: int) -> void:
 	tint_side()
 	refresh()
 	if battle.versus: hud.banner(turn_line(), Ui.SIDES[battle.side], 1.6)
+	elif battle.puzzle: hud.banner(riddle.title, Ui.GOLD, 1.5)
 
 ## The whole board; while the lessons are open it makes room for them.
 func go_home() -> void:
 	var taught := hud != null and hud.coach >= 0
 	var window := get_viewport().get_visible_rect().size
 	var narrow := clampf((2.1 - window.x / window.y) / 0.5, 0.0, 1.0)
-	stage.look_from(stage.home_focus + (Vector3(1.0 + narrow * 1.3, 0, 0.1) if taught else Vector3.ZERO), 24.0 + narrow * 3.6 if taught else 22.5, 49.0, 0.0)
+	stage.look_from(stage.home_focus + (Vector3(1.0 + narrow * 1.3, 0, 0.1) if taught else Vector3.ZERO) + (Vector3(0, 0, 0.35) if battle.puzzle else Vector3.ZERO), 24.0 + narrow * 3.6 if taught else 22.5, 49.0, 0.0)
 
 ## May the person at this computer act right now?
 func my_turn() -> bool:
@@ -264,6 +272,8 @@ func paint() -> void:
 	if skill == "": lines.outline("move", routes.keys(), 0.10, 0.07, Ui.SIDES[battle.side])
 	else: lines.outline("aim", valid_cells(), 0.10, 0.07, Color(1.0, 0.95, 0.84))
 	lines.outline("hover", [hover], 0.20, 0.085, Color(1.0, 0.98, 0.92))
+	var blow := next_blow() if battle.puzzle and clue > 1 else []
+	lines.outline("clue", [blow[1]] if not blow.is_empty() and selected != null and (selected.id != blow[0] or selected.pos != blow[1]) else [], 0.28, 0.10, Ui.SKY)
 
 func area_cells() -> Array:
 	var result := []
@@ -362,7 +372,10 @@ func obey(command: Dictionary) -> bool:
 				if not (command.get("skill") is String and command.get("at") is Vector2i and command.get("drop") is Vector2i): return false
 				var hero: Dictionary = Defs.HEROES[unit.kind]
 				if command.skill not in hero.skills + ["brace", hero.ult]: return false
+				var blow := [unit.id, unit.pos, command.skill, command.at, command.drop]
 				if not battle.use_skill(unit, command.skill, command.at, command.drop): return false
+				blows.append(blow)
+				clue = 0
 				history.clear()
 			skill = ""
 			victim = Vector2i(99, 99)
@@ -430,9 +443,22 @@ func step_back() -> void:
 			if node is BugActor: node.plant_all()
 		shown_hp[unit.id] = unit.hp
 	refresh()
+	changed.emit()
 
 func end_turn() -> void:
-	issue({"t": "end"})
+	if battle.puzzle:
+		if not busy and not over: retry.emit()
+	else: issue({"t": "end"})
+
+## Puzzle: the step of the solution that comes now; empty once the player took another way.
+func next_blow() -> Array:
+	if not battle.puzzle: return []
+	var at := blows.size()
+	return riddle.plan[at] if at < riddle.plan.size() and riddle.plan.slice(0, at) == blows else []
+
+## Puzzle: can anybody still do something that hits?
+func spent() -> bool:
+	return not battle.team(BugUnit.PLAYER).any(func(u): return (Defs.HEROES[u.kind].skills + [Defs.HEROES[u.kind].ult]).any(func(id): return battle.can_use(u, id)))
 
 # --- input -------------------------------------------------------------------
 
@@ -486,7 +512,8 @@ func key(event: InputEventKey) -> void:
 		KEY_Z, KEY_BACKSPACE: undo()
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			if skill != "" and Defs.SKILLS[skill].target == "self": commit(selected.pos)
-			else: end_turn()
+			elif not battle.puzzle or spent(): end_turn()
+		KEY_R: if battle.puzzle: end_turn()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			var list := hud.skill_list()
 			var index: int = event.physical_keycode - KEY_1
@@ -533,6 +560,7 @@ func run_log() -> void:
 				break
 	hover = cell_under(get_viewport().get_mouse_position()) if not auto else Vector2i(99, 99)
 	refresh()
+	changed.emit()
 
 func conclude() -> void:
 	over = true
@@ -553,6 +581,46 @@ func conclude() -> void:
 func points_of(cells: Array) -> Array:
 	return cells.map(func(c): return ground(c))
 
+## Walks along a path. Two cells that do not touch are the mouths of a burrow: there
+## the beetle goes underground instead of crossing the board.
+func stroll(node: Node3D, path: Array) -> void:
+	var stretch: Array = [path[0]]
+	for i in range(1, path.size()):
+		if Hex.distance(path[i - 1], path[i]) > 1:
+			if stretch.size() > 1: await node.walk(points_of(stretch), 0.23 * pace).finished
+			await dive(node, path[i - 1], path[i])
+			await burrow(node, ground(path[i]), false).finished
+			stretch = []
+		stretch.append(path[i])
+	if stretch.size() > 1: await node.walk(points_of(stretch), 0.23 * pace).finished
+
+## Down one mouth of a burrow; ends hidden under the other one.
+func dive(node: Node3D, from: Vector2i, to: Vector2i) -> void:
+	Sfx.play("tunnel")
+	fx.dust(ground(from), 12)
+	await burrow(node, ground(from), true).finished
+	node.visible = false
+	await wait(0.16)
+	node.position = ground(to) + Vector3(0, -DEEP, 0)
+	node.visible = true
+	fx.dust(ground(to), 16, 1.4)
+
+const DEEP := 0.9
+
+## Sinks into a mouth, or climbs out of it. Narrower on the way, so that it fits.
+func burrow(node: Node3D, mouth: Vector3, down: bool) -> Tween:
+	if node is BugActor:
+		node.airborne = true
+		node.lean_target = Vector3(0, 0, -0.8 if down else 0.6)
+	var tween := create_tween()
+	tween.tween_method(func(t: float):
+		var k := t if down else 1.0 - t
+		node.position = mouth + Vector3(0, -DEEP * k, 0)
+		node.scale = Vector3.ONE * lerpf(1.0, 0.45, k), 0.0, 1.0, 0.24 * pace)
+	if not down and node is BugActor:
+		tween.tween_callback(func(): node.plant_all(); node.land())
+	return tween
+
 func play(event: Dictionary, following: Dictionary) -> void:
 	var node := node_of(event.get("id", -1))
 	if event.type in ["walk", "skill", "strike", "emerge"]: actor_id = event.id
@@ -560,7 +628,7 @@ func play(event: Dictionary, following: Dictionary) -> void:
 		"walk":
 			if node != null and event.path.size() > 1:
 				Sfx.play("step", 0.1, -8.0)
-				await node.walk(points_of(event.path), 0.23 * pace).finished
+				await stroll(node, event.path)
 				Sfx.play("step", 0.1, -10.0)
 				await wait(0.08)
 		"skill": await play_skill(event, node)
@@ -610,14 +678,10 @@ func play(event: Dictionary, following: Dictionary) -> void:
 				node.toss(ground(battle_position(event.id, node)), 0.6, 0.22, 0.0)
 		"tunnel":
 			if node == null: return
-			Sfx.play("tunnel")
-			fx.dust(node.position, 12)
-			node.visible = false
-			await wait(0.28)
+			await dive(node, event.from, event.to)
+			node.scale = Vector3.ONE
 			node.position = ground(event.to)
-			node.visible = true
 			if node is BugActor: node.plant_all()
-			fx.dust(node.position, 16, 1.4)
 			await node.toss(ground(event.to), 1.1, 0.3 * pace, 1.0).finished
 		"swap":
 			var other := node_of(event.other)

@@ -62,7 +62,7 @@ const ENEMIES := {
 	"wasp": {"name": "Vosa", "hp": 2, "move": 5, "attack": "sting", "fly": true, "cost": 4,
 		"info": "Létá nad vodou i svahy. Bodne za 2."},
 	"tick": {"name": "Klíště", "hp": 1, "move": 2, "attack": "blast", "cost": 3,
-		"info": "Po tahu vybuchne: 2 poškození všem okolo."},
+		"info": "Jakmile má někoho vedle sebe, po tahu vybuchne: 2 poškození všem okolo."},
 	"pillbug": {"name": "Svinka", "hp": 3, "move": 2, "attack": "roll", "armor": 1, "cost": 4,
 		"info": "Pancíř snižuje každé poškození o 1. Valí se rovně, dokud do něčeho nenarazí."},
 	"mantis": {"name": "Kudlanka", "hp": 12, "plate": 4, "move": 3, "attack": "scythe", "heavy": true, "cost": 20,

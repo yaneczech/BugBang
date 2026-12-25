@@ -1,12 +1,15 @@
 # Bug Bang: taktická 3D verze
 
-Spuštění: otevři projekt v Godotu 4.8 a dej F5. Původní prototyp běží dál ze scény `game/prototype.tscn` (F6).
+Spuštění: dvojklik na `build/Bug Bang.app`, nebo otevři projekt v Godotu 4.8 a dej F5. Původní prototyp běží dál ze scény `game/prototype.tscn` (F6).
 
 ## Režimy
 - **Zápas pro dva** u jednoho počítače: žlutí proti modrým, každý si vybere tři z osmi brouků a střídají se. Vyhrává, kdo vyřadí celou trojici, nebo obě kukly soupeře; po 12 kolech rozhodnou zbylé životy. Deska je středově souměrná a první tah má jen 5 AB. Soupeřovu kuklu zraní Odhoz (1), Stisk (2), Výpad, střelba, Buldozer i náraz; zvednout ani posunout nejde.
 - **Online zápas:** stejná hra na dvou počítačích, přímé spojení na UDP portu 47350. Obě strany musí mít stejnou verzi hry. V jedné síti stačí zadat adresu. Přes internet musí mít zakladatel port přesměrovaný; server pro párování hráčů zatím není.
 - **Proti počítači:** stejný zápas, modré vede počítač na úrovni Učeň, Závodník nebo Mistr. Zná jen to, co vidíš i ty.
 - **Výprava** pro jednoho hráče, úrovně Klidná, Ostrá, Divoká a Královská. První dvě jsou otevřené, další se otevře výhrou na té předchozí.
+- **Hlavolamy:** 24 bojišť na jeden tah, tři pro každého brouka. První hvězda je za vyřešení, druhá za nejmenší možný počet bodů. Poradit napoví postupně, Znovu (`R`) začne od začátku.
+
+Rozehraný zápas u jednoho počítače i proti počítači se ukládá po každé akci a v menu na tebe čeká jako Dohrát zápas.
 
 ## O co jde
 Tři brouci brání kukly na hexovém bojišti. Nepřátelé dopředu ukazují, co udělají; ty je strkáš, házíš a přemisťuješ tak, aby zasáhli sebe navzájem.
@@ -50,8 +53,21 @@ Ovládání: myš, `1–4` schopnosti, `Tab` další brouk, mezerník konec tahu
 | `view/`, `shaders/` | Bojiště, animace nohou, efekty, kamera. Přehrávají události z pravidel. |
 | `ui/` | Menu, sestava, mapa, dílna, HUD. |
 | `assets/fonts/` | Sansation (texty) a Saira Condensed (nadpisy a čísla), obě pod licencí SIL OFL. Licence musí zůstat u hry. |
-| `source/` | Generátory: `build_bugs.py` (modely), `build_liveries.gd` (závodní polepy, všichni sponzoři jsou vymyšlení), `build_audio.py` (zvuk a hudba), `process_textures.gd`; původní textury a zadání v `textures/`. |
+| `source/` | Generátory: `build_bugs.py` (modely), `build_liveries.gd` (závodní polepy, všichni sponzoři jsou vymyšlení), `build_audio.py` (zvuk a hudba), `process_textures.gd`, `build_icon.gd` (ikona), `mine_puzzles.gd` (hlavolamy); původní textury a zadání v `textures/`. |
 | `tests/` | Viz níže. |
+
+## Aplikace
+```bash
+godot --headless --path . --export-release "macOS" "build/Bug Bang.app"
+mkdir -p build/windows && godot --headless --path . --export-release "Windows" "build/windows/Bug Bang.exe"
+```
+Složka `build/` není v gitu. Aplikace používá stejné nastavení a postup jako hra spuštěná z Godotu. Není podepsaná vývojářským účtem Apple, na cizím Macu ji proto systém napoprvé zastaví. Windows verze zatím nebyla vyzkoušená.
+
+## Hlavolamy
+Hledá je `source/mine_puzzles.gd`, hotové jsou v `core/puzzle_book.gd`, řeší je `core/solver.gd`. Kdo změní pravidla nebo čísla v `defs.gd`, musí pustit `puzzle_test.gd`: pozná hlavolam, který přestal vycházet.
+
+## Výkon
+`view/pace.gd` měří grafickou kartu a podle ní volí rozlišení 3D obrazu, písmo a tlačítka zůstávají ostré. Co kolik stojí, vypíše `tests/speed.gd`.
 
 ## Testy
 ```bash
@@ -63,11 +79,17 @@ GAMES=60 godot --headless --path . -s res://game/tests/balance.gd               
 HARD=2 SLOPPY=6 GAMES=8 godot --headless --path . -s res://game/tests/campaign.gd # jak často bot dohraje výpravu na dané úrovni
 A=2 B=1 GAMES=12 godot --headless --path . -s res://game/tests/rivals.gd         # úrovně počítače proti sobě
 godot --headless --path . -s res://game/tests/levels_test.gd                    # led, uhlíky, úrovně a uložená výprava
+godot --headless --path . -s res://game/tests/ai_test.gd                        # počítač neútočí naprázdno a najde cestu kolem překážek
+MODE=raid LEVEL=3 STRICT=1 godot --headless --path . -s res://game/tests/wits.gd # kolik útoků která jednotka promarní; MODE=duel LEVEL=0..2 pro zápas
 godot --headless --path . -s res://game/tests/raid_test.gd                      # kdo a jak smí zranit kuklu
+START=0 GAMES=24 godot --headless --path . -s res://game/tests/puzzle_test.gd    # každý hlavolam má řešení za daný počet bodů a žádné levnější
+godot --path . -s res://game/tests/keep_test.gd                                 # hlavolamy, uložený zápas a přizpůsobení rozlišení v aplikaci
+godot --path . -s res://game/tests/speed.gd                                     # rychlost startu, otevření bitvy a snímků
 ROLE=hotseat godot --path . -s res://game/tests/duel_play.gd                    # celý zápas v aplikaci; ROLE=host a ROLE=guest ve dvou procesech; ROLE=cpu LEVEL=2 proti počítači
 DIR=/tmp godot --path . -s res://game/tests/clicks.gd                           # průchod skutečnými kliknutími
 DIR=/tmp STEPS=menu,map,battle godot --path . -s res://game/tests/tour.gd       # snímky obrazovek
 DIR=/tmp SHOTS=surge,vortex godot --path . -s res://game/tests/film.gd            # průběh útoků po políčkách
+DIR=/tmp godot --path . -s res://game/tests/tunnel.gd                            # průchod norou vede pod zemí, snímky po políčkách
 godot --path . -s res://game/tests/covered_start.gd                             # start se skrytým oknem
 ```
 `SLOPPY` určuje, jak nedbale bot hraje (0 = nejlépe, 45 = skoro náhodně).

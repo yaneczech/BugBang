@@ -4,9 +4,11 @@ extends Node3D
 ## ribbons. Painted into the soil they vanished on every slope.
 
 const APOTHEM := 0.8660254
-const STEPS := 7
+const STEPS := 12
+const RAMP := 0.4
 var terrain: BoardTerrain
 var layers := {}
+var drawn := {}      # what each layer shows, so moving the mouse redraws only what changed
 
 static func paint(color: Color, strength := 1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -67,6 +69,10 @@ func outline(label: String, cells: Array, inset: float, width: float, color: Col
 	for pass_by in [[node.material_override, strength], [node.material_override.next_pass, strength * 0.38]]:
 		pass_by[0].set_shader_parameter("tint", light(color))
 		pass_by[0].set_shader_parameter("strength", pass_by[1])
+	var shape := [inset, width]
+	for cell in inside: shape.append([cell, terrain.battle.cells[cell].t, terrain.battle.cells[cell].h])
+	if drawn.get(label) == shape: return
+	drawn[label] = shape
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for cell in inside:
@@ -74,21 +80,22 @@ func outline(label: String, cells: Array, inset: float, width: float, color: Col
 		for d in 6:
 			if inside.has(Hex.neighbor(cell, d)): continue
 			var ends := [corner(inside, cell, middle, d, -1, inset, width), corner(inside, cell, middle, d, 1, inset, width)]
+			# Where the line goes on in a taller cell, this end climbs to meet it. Upright
+			# joints would stick out of the outline like thorns.
+			var climb: Array[float] = [0.0, 0.0]
+			for side in 2:
+				var next := Hex.neighbor(cell, d + side * 2 - 1)
+				var tip: Vector2 = (ends[side][0] + ends[side][1]) * 0.5
+				if inside.has(next): climb[side] = maxf(0.0, level(next, tip) - level(cell, tip))
 			var before: Array = []
 			for i in STEPS + 1:
 				var t := float(i) / STEPS
 				var a: Vector2 = ends[0][0].lerp(ends[1][0], t)
 				var b: Vector2 = ends[0][1].lerp(ends[1][1], t)
-				var y := level(cell, (a + b) * 0.5)
+				var y := level(cell, (a + b) * 0.5) + climb[0] * smoothstep(RAMP, 0.0, t) + climb[1] * smoothstep(1.0 - RAMP, 1.0, t)
 				var here := [Vector3(a.x, y, a.y), Vector3(b.x, y, b.y)]
 				if not before.is_empty(): quad(tool, before + here)
 				before = here
-			# The line goes on in the next cell, which may lie higher or lower.
-			var next := Hex.neighbor(cell, d + 1)
-			if inside.has(next):
-				var y := level(next, Vector2(before[0].x + before[1].x, before[0].z + before[1].z) * 0.5)
-				if absf(y - before[0].y) > 0.01:
-					quad(tool, before + [Vector3(before[0].x, y, before[0].z), Vector3(before[1].x, y, before[1].z)])
 	node.mesh = tool.commit()
 
 ## Both rims of the line where edge `d` meets the next (+1) or previous (-1) one.

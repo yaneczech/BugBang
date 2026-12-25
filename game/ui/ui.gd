@@ -260,6 +260,12 @@ static func icon(c: CanvasItem, kind: String, at: Vector2, r: float, color: Colo
 			c.draw_colored_polygon(shape, color)
 			shape.append(shape[0])
 			c.draw_polyline(shape, color, 1.0, true)
+		"star":
+			var star := PackedVector2Array()
+			for i in 10: star.append(at + Vector2.from_angle(-PI * 0.5 + i * PI / 5) * r * (1.0 if i % 2 == 0 else 0.46))
+			c.draw_colored_polygon(star, color)
+			star.append(star[0])
+			c.draw_polyline(star, color, 1.5, true)
 		"battle":
 			stroke(c, at, r, [Vector2(-0.6, -0.6), Vector2(0.6, 0.6)], color)
 			stroke(c, at, r, [Vector2(0.6, -0.6), Vector2(-0.6, 0.6)], color)

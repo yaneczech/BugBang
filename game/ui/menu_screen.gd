@@ -6,8 +6,11 @@ signal duel
 signal online
 signal rival
 signal resume
+signal resume_duel
+signal puzzles
 signal settings
 var saved: Run
+var saved_duel := false
 var stage := Stage.new()
 var terrain := BoardTerrain.new()
 var actors: Array[BugActor] = []
@@ -24,7 +27,7 @@ func _ready() -> void:
 	terrain.build(battle, "yard", 12)
 	terrain.fade_overlay(0.0)
 	add_child(fx)
-	for setup in [["rhino", Vector2(1.2, 0.3), 0.12], ["stag", Vector2(3.5, 0.1), PI + 0.1], ["scout", Vector2(2.7, -2.1), -0.4], ["ant", Vector2(4.8, -2.0), PI - 0.4], ["bombardier", Vector2(1.3, 2.2), 0.35]]:
+	for setup in [["rhino", Vector2(1.2, 0.3), 0.12], ["stag", Vector2(3.5, 0.1), PI + 0.1], ["scout", Vector2(2.7, -2.1), -0.4], ["ant", Vector2(4.8, -2.0), PI - 0.4], ["bombardier", Vector2(1.3, 2.2), -0.25]]:
 		var bug := BugActor.new()
 		bug.ground = terrain.stand_height
 		add_child(bug)
@@ -94,35 +97,42 @@ class VersusChip extends Chip:
 
 class MenuFace extends Control:
 	var menu: MenuScreen
+	var lift := 0.0          # a longer list pushes everything up
 	func _ready() -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
 		var y := [44.0]          # from the middle of the window down
+		# Unfinished games add their own lines; the list then sits a little tighter.
+		var more := int(menu.saved != null) + int(menu.saved_duel)
+		var pitch: float = [51.0, 47.0, 45.0][more]
+		lift = [0.0, 28.0, 46.0][more]
 		var add := func(label: String, sub: String, primary: bool, action: Callable):
 			# The main button is exactly as wide as BANG above it.
-			var chip: Chip = VersusChip.new(label, Vector2(Ui.EDGE, y[0]), Vector2(roundf(Ui.wide("BANG", 260, "title")) - 18.0, 116)) if primary else Chip.new(label, Vector2(Ui.EDGE, y[0]), Vector2(300, 50), "link")
+			var chip: Chip = VersusChip.new(label, Vector2(Ui.EDGE, y[0]), Vector2(roundf(Ui.wide("BANG", 260, "title")) - 18.0, 116)) if primary else Chip.new(label, Vector2(Ui.EDGE, y[0]), Vector2(300, 45), "link")
 			chip.sub = sub
 			if primary:
 				y[0] += 146.0
-			else: y[0] += 51.0
+			else: y[0] += pitch
 			chip.pressed.connect(action)
 			chip.set_meta("drop", chip.position.y)
 			add_child(chip)
 		add.call("Zápas pro dva", "u jednoho počítače", true, func(): menu.duel.emit())
+		if menu.saved_duel: add.call("Dohrát zápas", "", false, func(): menu.resume_duel.emit())
 		add.call("Proti počítači", "", false, func(): menu.rival.emit())
 		add.call("Online zápas", "", false, func(): menu.online.emit())
 		if menu.saved != null:
 			add.call("Pokračovat ve výpravě", "", false, func(): menu.resume.emit())
 		add.call("Nová výprava", "", false, func(): menu.start.emit())
+		add.call("Hlavolamy", "", false, func(): menu.puzzles.emit())
 		add.call("Nastavení a nápověda", "", false, func(): menu.settings.emit())
 		add.call("Ukončit", "", false, func(): get_tree().quit())
 		arrange()
 		resized.connect(arrange)
 	func arrange() -> void:
-		for chip in get_children(): chip.position.y = roundf(size.y * 0.5) + chip.get_meta("drop")
+		for chip in get_children(): chip.position.y = roundf(size.y * 0.5) - lift + chip.get_meta("drop")
 		queue_redraw()
 	func _draw() -> void:
 		Ui.shade(self, Vector2(120, size.y * 0.5), Vector2(980, size.y * 0.95), 0.86)
-		var base := roundf(size.y * 0.5) - 72.0
+		var base := roundf(size.y * 0.5) - lift - 72.0
 		Ui.text(self, Vector2(Ui.EDGE - 10, base - 190), "BUG", 260, Ui.PAPER, "title")
 		Ui.text(self, Vector2(Ui.EDGE - 10, base), "BANG", 260, Ui.GOLD, "title")
 		Ui.text(self, Vector2(Ui.EDGE, base + 58), "Taktická řež v trávě. Strč, chyť, odpal.", 26, Ui.PAPER)

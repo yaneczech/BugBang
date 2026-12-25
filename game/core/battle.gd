@@ -19,6 +19,7 @@ var outcome := ""        # "", "win", "lose"
 var spawns: Array[Dictionary] = []   # {"at": Vector2i, "kind": String}
 var waves: Array = []                # kinds that emerge after each turn
 var boss := false
+var puzzle := false     # one turn to drive everybody off, the enemies only stand there
 var level := 1           # index to Defs.LEVELS
 ## Duel: two players take turns with the same rules. `side` is whoever acts now;
 ## in a campaign battle it stays PLAYER for good.
@@ -38,7 +39,7 @@ func clone() -> Battle:
 		b.units.append(unit.clone())
 	b.ap = ap; b.turn = turn; b.last_turn = last_turn; b.bang = bang
 	b.best_chain = best_chain; b.style = style; b.lost_cocoons = lost_cocoons; b.kills = kills
-	b.outcome = outcome; b.boss = boss; b.level = level; b.next_id = next_id
+	b.outcome = outcome; b.boss = boss; b.puzzle = puzzle; b.level = level; b.next_id = next_id
 	b.versus = versus; b.side = side; b.bank = bank.duplicate(); b.winner = winner
 	b.spawns = spawns.duplicate(true)
 	b.waves = waves.duplicate(true)
@@ -155,6 +156,32 @@ func reachable(unit: BugUnit, budget: int) -> Dictionary:
 				open.append(to)
 	best.erase(unit.pos)
 	return best
+
+## Steps from every cell to the nearest goal, the way this unit really walks: around
+## water, cliffs and rocks. A straight line would leave it stuck behind them.
+func trail(unit: BugUnit, goals: Array) -> Dictionary:
+	var steps := {}
+	var walls := {}
+	for other in units:
+		if other.alive and other.fixed: walls[other.pos] = true
+	var ring_now: Array = []
+	for goal in goals:
+		if steps.has(goal): continue
+		steps[goal] = 0
+		ring_now.append(goal)
+	while not ring_now.is_empty():
+		var ring_next: Array = []
+		for to: Vector2i in ring_now:
+			for dir in 6:
+				var from := Hex.neighbor(to, dir)
+				if not cells.has(from) or steps.has(from) or walls.has(from): continue
+				# The last step is an attack, so only the walk before it needs a way.
+				if steps[to] > 0 and step_cost(unit, from, to) >= 99: continue
+				if is_water(from) and not unit.fly and not unit.floats(): continue
+				steps[from] = steps[to] + 1
+				ring_next.append(from)
+		ring_now = ring_next
+	return steps
 
 func move_budget(unit: BugUnit) -> int:
 	return ap + unit.free_steps
@@ -811,6 +838,7 @@ func stun(unit: BugUnit) -> void:
 	if unit.intent.is_empty():
 		return
 	unit.intent = {}
+	unit.dazed = true
 	emit("stun", {"id": unit.id})
 
 func check_outcome() -> void:
@@ -879,6 +907,9 @@ func end_turn() -> void:
 	if versus:
 		pass_turn()
 		return
+	if puzzle:
+		outcome = "lose"
+		return
 	emit("phase", {"who": "enemy"})
 	for unit in units.duplicate():
 		if unit.alive and unit.team == BugUnit.ENEMY and not unit.intent.is_empty():
@@ -919,6 +950,8 @@ func strike(unit: BugUnit) -> void:
 	var dir: int = unit.intent.get("dir", unit.dir)
 	unit.dir = dir
 	unit.intent = {}
+	# Nobody blows himself up for nothing: with an empty ring he waits for a better chance.
+	if kind == "blast" and not hits.any(func(c): return at(c) != null and (at(c).team != BugUnit.PROP or at(c).kind == "cocoon")): return
 	emit("strike", {"id": unit.id, "kind": kind, "dir": dir, "cells": hits})
 	match kind:
 		"bite":
@@ -1028,10 +1061,11 @@ func add_unit(kind: String, cell: Vector2i) -> BugUnit:
 	units.append(unit)
 	return unit
 
-# --- network -----------------------------------------------------------------
+# --- network and saved matches -----------------------------------------------------------------
 
-const STATE := ["ap", "turn", "last_turn", "bang", "side", "bank", "versus", "next_id"]
-const UNIT_STATE := ["id", "kind", "team", "owner", "pos", "hp", "max_hp", "dir", "fly", "swim", "fixed", "heavy", "armor"]
+const STATE := ["ap", "turn", "last_turn", "bang", "side", "bank", "versus", "next_id", "best_chain", "kills"]
+const UNIT_STATE := ["id", "kind", "team", "owner", "pos", "hp", "max_hp", "dir", "fly", "swim", "fixed", "heavy", "armor",
+	"alive", "acted", "braced", "rooted", "dazed", "shield", "free_steps"]
 
 ## Plain data for the wire. The guest gets the board itself instead of a seed,
 ## so both computers start from exactly the same state.

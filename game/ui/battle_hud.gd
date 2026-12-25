@@ -6,6 +6,7 @@ var view: BattleView
 var chips: Array[Chip] = []
 var end_chip: Chip
 var undo_chip: Chip
+var clue_chip: Chip        # puzzle: asks for a hint
 var pops: Array[Dictionary] = []
 var banner_text := ""
 var banner_color := Ui.GOLD
@@ -36,6 +37,10 @@ func _ready() -> void:
 	undo_chip.icon_name = "undo"
 	undo_chip.pressed.connect(func(): view.undo())
 	add_child(undo_chip)
+	clue_chip = Chip.new("Poradit", Vector2.ZERO, Vector2(150, 76), "quiet")
+	clue_chip.font_size = 28
+	clue_chip.pressed.connect(func(): view.clue = mini(view.clue + 1, 3); view.refresh())
+	add_child(clue_chip)
 
 func skill_list() -> Array:
 	if view.selected == null: return []
@@ -83,6 +88,12 @@ func _process(delta: float) -> void:
 	end_chip.caption = "Konec tahu" if view.my_turn() else ("Hraje počítač" if view.cpu >= 0 else "Hraje soupeř")
 	# Nothing useful left to do: the button itself says so.
 	end_chip.hot = view.battle.ap <= 0 or view.battle.team(view.battle.side).all(func(u): return u.acted)
+	if view.battle.puzzle:
+		end_chip.caption = "Znovu"
+		end_chip.hot = view.spent()
+	clue_chip.visible = view.battle.puzzle and not view.over and coach < 0
+	clue_chip.position = Vector2(size.x - 524, size.y - 112)
+	clue_chip.disabled = view.busy or view.clue >= 3 or view.next_blow().is_empty()
 	end_chip.visible = not view.over
 	undo_chip.visible = not view.over
 	undo_chip.disabled = view.busy or not view.my_turn() or view.history.is_empty()
@@ -104,6 +115,7 @@ func _draw() -> void:
 	draw_team()
 	draw_bar()
 	draw_info()
+	draw_clue()
 	draw_coach()
 	draw_banner()
 
@@ -236,6 +248,10 @@ func draw_status() -> void:
 	var c := size.x * 0.5
 	var battle := view.battle
 	Ui.shade(self, Vector2(c, 0), Vector2(520, 170), 0.85)
+	if battle.puzzle:
+		Ui.text(self, Vector2(c - 400, 74), view.riddle.title, 40, Ui.PAPER, "head", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		Ui.text(self, Vector2(c - 400, 106), "Vyžeň všechny jedním tahem a uchraň kuklu", 21, Ui.PAPER, "body", HORIZONTAL_ALIGNMENT_CENTER, 800)
+		return
 	if battle.boss:
 		Ui.text(self, Vector2(c - 300, 74), "Královna kudlanek", 40, Ui.PAPER, "head", HORIZONTAL_ALIGNMENT_CENTER, 600)
 		Ui.text(self, Vector2(c - 300, 106), "Za tah praskne nejvýš jeden krunýř", 21, Ui.PAPER, "body", HORIZONTAL_ALIGNMENT_CENTER, 600)
@@ -350,7 +366,7 @@ func draw_info() -> void:
 			if Defs.ENEMIES.has(unit.kind):
 				tint = Ui.RED
 				lines = [Defs.ENEMIES[unit.kind].info]
-				if unit.intent.is_empty(): lines.append("Je otřesený a v tomto kole neútočí.")
+				if unit.intent.is_empty() and not view.battle.puzzle: lines.append("Je otřesený a v tomto kole neútočí." if unit.dazed else "Na nikoho nedosáhne, v tomto kole neútočí.")
 			elif Defs.HEROES.has(unit.kind):
 				tint = Ui.SIDES[unit.team]
 				lines = [Defs.HEROES[unit.kind].blurb]
@@ -388,6 +404,31 @@ func draw_info() -> void:
 	for index in lines.size():
 		y += Ui.block(self, Vector2(rect.position.x + 24, y), lines[index], width - 48, 20, Ui.PAPER if index == 0 else Ui.MUTED) + 8
 
+## Puzzle: the hint grows with every press, first who, then from where, then at whom.
+func draw_clue() -> void:
+	if not view.battle.puzzle or view.busy or coach >= 0: return
+	var line := ""
+	var blow := view.next_blow()
+	if view.spent(): line = "Tudy cesta nevede. Zkus to znovu."
+	elif view.clue > 0 and not blow.is_empty():
+		var actor := view.battle.unit_by_id(blow[0])
+		var name_of: String = Defs.SKILLS[blow[2]].name
+		line = "Teď pomůže %s a jeho %s." % [actor.title(), name_of] if actor.kind != "ladybird" else "Teď pomůže Slunéčko a %s." % name_of
+		if view.clue > 1: line = "%s: dojdi na modré pole a použij %s." % [actor.title(), name_of] if actor.pos != blow[1] else "%s už stojí dobře. Použij %s." % [actor.title(), name_of]
+		if view.clue > 2:
+			var prey := view.battle.at(blow[3])
+			if prey != null and prey != actor: line += " Cíl: %s." % prey.title()
+			elif Defs.SKILLS[blow[2]].target != "self": line += " Zkus různé směry, náhled ukáže výsledek."
+	if line == "": return
+	var width := 396.0
+	var tall := Ui.font().get_multiline_string_size(Ui.tie(line), HORIZONTAL_ALIGNMENT_LEFT, width - 48, 22).y
+	var rect := Rect2(size.x - width - 36, size.y - 140 - tall - 40, width, tall + 40)
+	Ui.plate(self, rect, Ui.PAPER, Color(Ui.INK, 0.22), 14)
+	Ui.block(self, rect.position + Vector2(24, 42), line, width - 48, 22, Ui.INK)
+
+const LESSONS_PUZZLE := [
+	["Dojdi a zaútoč", "Klikni na žlutě podbarvené pole a brouk tam dojde. Pak zmáčkni 1 nebo 2 a najeď na cíl: hra ukáže, kam odletí. Teprve pak klikni.", "attack"],
+]
 ## [title, text, what the player does to move on]
 const LESSONS := [
 	["Pohyb", "Brouk ve světelném kruhu je na řadě. Klikni na žlutě podbarvené pole a dojde tam. Pole stojí 1 akční bod, do kopce 2. Body má celá trojice společné.", "move"],

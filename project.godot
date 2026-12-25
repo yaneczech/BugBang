@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Bug Bang"
 run/main_scene="res://game/main.tscn"
+config/icon="res://game/assets/icon.png"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [display]
@@ -25,6 +26,7 @@ window/stretch/aspect="expand"
 
 [rendering]
 
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/anisotropic_filtering_level=3
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
