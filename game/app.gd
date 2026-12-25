@@ -5,6 +5,7 @@ var run: Run
 var scene: Node
 var layer := CanvasLayer.new()
 var curtain := ColorRect.new()
+var counter := Counter.new()
 var overlay: Control
 var battle_view: BattleView
 var link: Link
@@ -29,6 +30,9 @@ func _ready() -> void:
 	load_settings()
 	layer.layer = 50
 	add_child(layer)
+	counter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(counter)
 	curtain.color = Color("0b0a08")
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,16 +43,27 @@ func _ready() -> void:
 	Sfx.background("ambience")
 	show_menu()
 
+## Volumes, speed and picture as they were made; progress and stars stay.
+func default_settings() -> void:
+	settings.merge({"music": 0.7, "sound": 0.9, "tempo": 0.75}, true)
+	settings.merge(Graphics.DEFAULTS, true)
+	apply_settings()
+	Graphics.frame(get_window())
+
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
 		if data is Dictionary: settings.merge(data, true)
 	apply_settings()
+	if Graphics.now.full == 1: Graphics.frame(get_window())
 
 func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Hudba"), linear_to_db(maxf(0.0001, settings.music)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Zvuky"), linear_to_db(maxf(0.0001, settings.sound)))
 	if battle_view != null: battle_view.tempo = settings.tempo
+	Graphics.read(settings)
+	Graphics.apply(get_tree())
+	counter.visible = Graphics.now.counter == 1
 	var file := FileAccess.open(SETTINGS, FileAccess.WRITE)
 	if file != null: file.store_string(JSON.stringify(settings))
 
@@ -444,8 +459,10 @@ func show_pause(menu := false) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo(): return
 	if event.physical_keycode == KEY_F11:
-		var window := get_window()
-		window.mode = Window.MODE_WINDOWED if window.mode != Window.MODE_WINDOWED else Window.MODE_FULLSCREEN
+		settings.full = 0 if get_window().mode == Window.MODE_FULLSCREEN else 1
+		apply_settings()
+		Graphics.frame(get_window())
+		if overlay is PauseScreen and overlay.tab == 0: overlay.open(0)
 	elif event.physical_keycode == KEY_ESCAPE:
 		if overlay != null:
 			overlay.closed.emit()
@@ -453,3 +470,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			battle_view.cancel()
 		elif battle_view != null:
 			show_pause()
+
+## Frames of the last second, small in the corner.
+class Counter extends Control:
+	func _process(_delta: float) -> void:
+		if visible: queue_redraw()
+	func _draw() -> void:
+		Ui.floating(self, Vector2(size.x - 62, 34), "%d sn./s" % Engine.get_frames_per_second(), 20, Ui.PAPER, "bold")

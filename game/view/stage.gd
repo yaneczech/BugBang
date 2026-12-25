@@ -102,7 +102,16 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_motes()
+	add_to_group("graphics")
+	refine()
 	place()
+
+## The player's choices about the picture; called again whenever they change.
+func refine() -> void:
+	sun.shadow_enabled = Graphics.now.shadows > 0
+	environment.ssao_enabled = Graphics.now.corners == 1
+	attributes.dof_blur_far_enabled = Graphics.now.blur == 1
+	attributes.dof_blur_near_enabled = Graphics.now.blur == 1
 
 func add_motes() -> void:
 	motes.amount = 90
@@ -141,6 +150,7 @@ func mood(biome: String) -> void:
 	if biome == "embers": air.gravity = Vector3(0.06, 0.16, 0)
 
 func shake(amount: float, direction := Vector3.ZERO) -> void:
+	amount *= Graphics.now.shaking * 0.5
 	trauma = minf(1.0, trauma + amount)
 	kick += direction * amount * 0.5
 

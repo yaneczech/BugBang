@@ -67,7 +67,7 @@ Složka `build/` není v gitu. Aplikace používá stejné nastavení a postup j
 Hledá je `source/mine_puzzles.gd`, hotové jsou v `core/puzzle_book.gd`, řeší je `core/solver.gd`. Kdo změní pravidla nebo čísla v `defs.gd`, musí pustit `puzzle_test.gd`: pozná hlavolam, který přestal vycházet.
 
 ## Výkon
-`view/pace.gd` měří grafickou kartu a podle ní volí rozlišení 3D obrazu, písmo a tlačítka zůstávají ostré. Co kolik stojí, vypíše `tests/speed.gd`.
+Volby hráče (Nastavení → Grafika) drží `view/graphics.gd`: stíny, vyhlazení hran, stíny v koutech, rozostření, ostrost, strop snímků a celá obrazovka. Při ostrosti „Podle výkonu“ `view/pace.gd` měří grafickou kartu a podle ní volí rozlišení 3D obrazu, písmo a tlačítka zůstávají ostré. Co kolik stojí, vypíše `tests/speed.gd`.
 
 ## Testy
 ```bash
@@ -85,6 +85,7 @@ godot --headless --path . -s res://game/tests/raid_test.gd                      
 START=0 GAMES=24 godot --headless --path . -s res://game/tests/puzzle_test.gd    # každý hlavolam má řešení za daný počet bodů a žádné levnější
 godot --path . -s res://game/tests/keep_test.gd                                 # hlavolamy, uložený zápas a přizpůsobení rozlišení v aplikaci
 godot --path . -s res://game/tests/speed.gd                                     # rychlost startu, otevření bitvy a snímků
+godot --path . -s res://game/tests/settings_test.gd                             # každá volba v nastavení se projeví a uloží
 ROLE=hotseat godot --path . -s res://game/tests/duel_play.gd                    # celý zápas v aplikaci; ROLE=host a ROLE=guest ve dvou procesech; ROLE=cpu LEVEL=2 proti počítači
 DIR=/tmp godot --path . -s res://game/tests/clicks.gd                           # průchod skutečnými kliknutími
 DIR=/tmp STEPS=menu,map,battle godot --path . -s res://game/tests/tour.gd       # snímky obrazovek
